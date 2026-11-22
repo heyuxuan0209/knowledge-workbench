@@ -34,7 +34,7 @@
 
 - **UI mock / 选型 HTML**：一律进 `prototype/`（单文件放 `prototype/mock-pages/`），**禁止再往 `frontend/public/` 塞**——那里只放正式前端资源。mock 选完型、决策进了 ADR 后，及时在 `prototype/README.md` 索引里标记状态。
 - **交接文档＝工单**：只进 `handoff/`（docs/ 里不再放 HANDOFF-*），**谁干完活谁当场把工单移入 `archive/handoffs/`**——handoff/ 只放未完工单，空着=没有未完事项。禁止放"项目现状"类快照（会烂、烂了会骗新 agent）；新 agent 接手走 `handoff/README.md` 的五步协议。
-- **创作类文件**（草稿/成品/发布模板/灵感）：**本仓不收**，一律去独立工作区 `~/Documents/项目/writing/`（纯本地私有仓）。本仓的 process-log/DECISIONS 是它的选题燃料源，只读引用。
+- **创作类文件**（草稿/成品/发布模板/灵感）：**本仓不收**，一律去独立工作区 `~/Documents/项目/workspaces/writing/`（纯本地私有仓）。本仓的 process-log/DECISIONS 是它的选题燃料源，只读引用。
 - **实验输出**（cluster dump 之类一次性数据）：进 `archive/experiments/`。
 - 每轮开发收尾跑 `/tidy-closeout`（残留巡检 + 留痕检查 + git 边界检查）。
 
@@ -44,7 +44,7 @@
 
 - **用户入口**：桌面双击 `KW-知识工作台.command`，脚本优先打开 `http://localhost:3000`（常驻 SSH 隧道 → VPS 真后端/真数据），隧道不通才退到 `http://kw-vps:3000`（Tailscale tailnet；洛杉矶 VPS tailnet IP `100.114.12.120`）。MultiPost 扩展只允许 https/localhost/127.0.0.1 注入，所以 **一键发布只在 localhost 入口可用**；`kw-vps` 是能看能写但不能一键发布的退路。
 - **后端**：VPS `vultr-lax`（`104.207.154.248`，美国洛杉矶；兼容别名 `vultr-paris` 也指向现生产机）systemd `kw-backend.service`，user=bot，repo `/home/bot/projects/knowledge-workbench`。巴黎回滚机只允许通过 `vultr-paris-rollback` 访问，业务服务保持停用，禁止双端飞书长连接。**前端构建产物由生产 VPS 的 `express.static` 托管**（`frontend/dist`，`existsSync` 守卫；回滚＝`rm -rf frontend/dist` + 重启）。
-- **Mac 访问通道**：ssh 隧道 `localhost:3000`，Mac launchd `com.knowledge-workbench.tunnel` 常驻自动重连（plist 在 `backend/scripts/`）；当前经本机 `127.0.0.1:7897` 代理访问洛杉矶公网 SSH 443，不依赖 Mac Tailscale 客户端。它是日常主入口，不是 Mac 本地后端。
+- **Mac 访问通道**：ssh 隧道 `localhost:3000`，Mac launchd `com.knowledge-workbench.tunnel` 常驻自动重连（plist 在 `backend/scripts/`）；SSH 本身直连洛杉矶公网 443，不依赖 Mac Tailscale 或本机代理。另保留反向转发，把本机 `127.0.0.1:7897` 供 VPS 的受限下载使用。它是日常主入口，不是 Mac 本地后端。
 - **数据库备份**：VPS 每日自动部署前用 SQLite `VACUUM INTO` 生成一致性备份，最多保留30份；Mac launchd `com.knowledge-workbench.backup` 每天 07:20 拉取最新一份到 `~/Backups/knowledge-workbench/`，校验 SQLite 完整性与 SHA-256 后以只读 `0400` 原子落盘，同样最多保留30份。Mac 任务失败会发系统通知。Mac 副本从不放进 `backend/data/`，也不参与任何服务运行。launchd 运行副本安装在 `~/Library/Application Support/KnowledgeWorkbench/`，避免 macOS TCC 禁止后台任务访问 `Documents`；改源码后须同步复制运行副本。
 - **公网零暴露**：ufw 只放 22/443 + `3000/tcp on tailscale0`。别为了图方便去开公网端口。
 - **本机 5173 的 vite dev 仅开发用**；桌面 `KW-本地开发.command` 会自动避让并恢复常驻隧道。
@@ -78,7 +78,7 @@ VPS 每天 07:00 有 root cron 跑 `backend/scripts/auto-deploy.sh`（ADR-085）
 
 **服务器环境变更一律固化成幂等脚本**（范例 `backend/scripts/provision-render-env.sh`：头图渲染要 playwright+Pillow+Chromium+中文字体+fontconfig 别名），只在机器上手改＝重建就丢。
 
-**用户桌面只有三个 KW 文件，别再加第四个**：`KW-知识工作台.command`（用产品）/ `KW-改代码.command`（自动 cd + 起官方订阅 Codex，用户改需求的入口）/ `KW-本地开发.command`（离线调试，会自动避让并恢复常驻隧道）。**用户说「部署一下」＝执行上面那四步**。
+**用户桌面只有三个 KW 文件，别再加第四个**：`KW-知识工作台.command`（用产品）/ `KW-改代码.command`（自动 cd + 起 Antigravity CLI `agy`，用户改需求的入口，会话内可用 `/model` 切模型）/ `KW-本地开发.command`（离线调试，会自动避让并恢复常驻隧道）。**用户说「部署一下」＝执行上面那四步**。
 
 **用户面文档是桌面 `使用手册-Claude与VPS.md`**——改了拓扑/入口/部署方式，**必须同步更新它**，否则用户按旧手册操作会踩空（已发生：手册还按迁云前写，用户读完仍不知道改代码该开哪个）。用户说"打不开"时，先让他双击 `KW-知识工作台.command` 把自检输出念给你，比盲猜快。
 
