@@ -6,7 +6,7 @@ description: 每日增量抓取一批 AI/科技/播客/思考写作类信源的�
 # feed-digest · 资讯追更
 
 一组零依赖脚本（Node 18+ / 系统 curl）：抓取 `feeds.json` 里 35 个信源的**新**文章 →
-标题**翻译为中文** → **去重增量**写入 `data/digest.md`。核心是一条命令，无需 Codex 在场也能靠 crontab 自跑。
+标题**翻译为中文** → **去重增量**写入 `data/digest.md`。核心是一条命令，无需 Agent 在场也能靠 crontab 自跑。
 
 ## 关键前提
 
