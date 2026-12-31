@@ -127,8 +127,12 @@ export async function typeset(articleMd, themeKey, author = '') {
   if (!articleMd?.trim()) throw new Error('定稿为空');
   const prompt = buildAssemblyPrompt(articleMd, themeKey, author);
   let totalCost = 0;
-  const first = await chat([{ role: 'user', content: prompt }]);
+  // 公众号 HTML 全内联样式 + 全节点 span leaf 包装，输出 token 膨胀率高；
+  // 不传 maxTokens 会被 DeepSeek 非思考模式默认截断在 8K。
+  const TYPESET_MAX_TOKENS = 32768;
+  const first = await chat([{ role: 'user', content: prompt }], 'deepseek', null, { maxTokens: TYPESET_MAX_TOKENS });
   if (!first.success) throw new Error(`LLM 装配失败: ${first.error}`);
+  if (first.truncated) throw new Error(`LLM 装配被截断：输出达到 max_tokens 上限（${TYPESET_MAX_TOKENS}）`);
   totalCost += first.cost || 0;
   let html = stripFences(first.content);
   let check = await checkAndFix(html);
@@ -141,8 +145,8 @@ ${check.warnings.length ? 'WARNING（也要修到 0）：\n- ' + check.warnings.
 
 当前 HTML：
 ${html}`;
-    const fix = await chat([{ role: 'user', content: fb }]);
-    if (!fix.success) break;
+    const fix = await chat([{ role: 'user', content: fb }], 'deepseek', null, { maxTokens: TYPESET_MAX_TOKENS });
+    if (!fix.success || fix.truncated) break;
     totalCost += fix.cost || 0;
     html = stripFences(fix.content);
     check = await checkAndFix(html);

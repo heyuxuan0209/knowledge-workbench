@@ -217,6 +217,8 @@ export async function chat(messages, provider = 'deepseek', model = null, option
       });
 
       const content = response.choices[0]?.message?.content || '';
+      const finishReason = response.choices[0]?.finish_reason || null;
+      const truncated = finishReason === 'length';
       const estimatedInputTokens = estimateTokens(messages.map(message => message.content || '').join('\n'));
       const estimatedOutputTokens = estimateTokens(content);
       const inputTokens = response.usage?.prompt_tokens || estimatedInputTokens;
@@ -236,11 +238,13 @@ export async function chat(messages, provider = 'deepseek', model = null, option
         tokenSource: response.usage ? 'provider' : 'estimated',
         costYuanEstimate: cost,
       });
-      console.log(`[llm-usage] purpose=${purpose} provider=${provider} model=${modelName} input=${inputTokens} output=${outputTokens} reasoning=${reasoningTokens} receipt=${receipt?.id || 'unavailable'}`);
+      console.log(`[llm-usage] purpose=${purpose} provider=${provider} model=${modelName} input=${inputTokens} output=${outputTokens} reasoning=${reasoningTokens} finish=${finishReason || 'unknown'} receipt=${receipt?.id || 'unavailable'}`);
 
       return {
         success: true,
         content,
+        finishReason,
+        truncated,
         tokens,
         cost,
         costEstimated: true,
